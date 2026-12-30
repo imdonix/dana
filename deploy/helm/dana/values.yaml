@@ -1,0 +1,101 @@
+# dana runs exactly one replica because analytics data is stored in a local SQLite database.
+# Horizontal scaling requires replacing SQLite with a shared database in the application.
+
+nameOverride: ""
+fullnameOverride: ""
+
+image:
+  repository: imdonix/dana
+  # Defaults to .Chart.AppVersion when empty.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+
+masterKey:
+  # Recommended: name of an existing Secret that contains the deployment master key.
+  # This keeps the secret out of Helm release state and works with GitOps/External Secrets.
+  existingSecret: ""
+  existingSecretKey: masterKey
+  # When existingSecret is empty, the chart generates a random 48-character key.
+  # `helm upgrade` preserves it via Helm's lookup of the installed Secret.
+  # For Argo CD / `helm template | kubectl apply`, always provide existingSecret.
+
+persistence:
+  enabled: true
+  # Use a pre-existing PVC instead of creating one.
+  existingClaim: ""
+  storageClass: ""
+  accessModes:
+    - ReadWriteOnce
+  size: 5Gi
+  mountPath: /var/lib/dana
+  # Keep the chart-created PVC when the release is uninstalled.
+  # To reinstall later, set persistence.existingClaim to this PVC's name or delete the PVC first.
+  retain: true
+
+config:
+  # Absolute public base URL used in returned dashboard links, e.g. https://dana.example.com.
+  # Leave empty to return relative URLs (the client combines them with DANA_URL).
+  publicUrl: ""
+  maxIngestBytes: 262144
+  maxIngestBatch: 100
+  maxFutureSkew: 5m
+  # 0s disables the maximum event age (old offline events are accepted).
+  maxEventAge: 0s
+  ingestRatePerSec: 50
+  ingestBurst: 100
+  maxSchemaBytes: 262144
+  maxDashboardBytes: 1048576
+  queryMaxRangeDays: 366
+  queryMaxRows: 1000
+  queryMaxRawRows: 200
+  queryMaxScanRows: 250000
+  queryTimeout: 15s
+  logLevel: info
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: dana.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources: {}
+
+podAnnotations: {}
+podLabels: {}
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Distroless nonroot UID/GID. Matches the image's /var/lib/dana ownership.
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  fsGroupChangePolicy: OnRootMismatch
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL

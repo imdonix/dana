@@ -1,0 +1,16 @@
+apiVersion: v2
+name: dana
+description: dana — schema-driven analytics service by donix, with SQLite storage and hosted glass dashboards
+type: application
+version: 1.0.0
+appVersion: "1.0.0"
+home: https://github.com/imdonix/dana
+sources:
+  - https://github.com/imdonix/dana
+keywords:
+  - analytics
+  - sqlite
+  - dashboards
+maintainers:
+  - name: donix
+    url: https://github.com/imdonix

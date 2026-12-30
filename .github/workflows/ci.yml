@@ -1,0 +1,60 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Build web assets with Vite
+        working-directory: web
+        run: npm ci --no-audit --no-fund && npm run typecheck && npm run build
+
+      - name: Test Go
+        run: go test ./... -count=1
+
+      - name: Vet Go
+        run: go vet ./...
+
+      - name: Build dana binary for E2E
+        run: CGO_ENABLED=0 go build -o bin/dana ./cmd/dana
+
+      - name: Install E2E dependencies and Playwright Chromium
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Run end-to-end example app test (API + Chromium)
+        run: node e2e/run.mjs
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.20.1
+
+      - name: Lint and render Helm chart
+        run: |
+          helm lint deploy/helm/dana
+          helm template dana deploy/helm/dana > /tmp/dana-rendered.yaml

@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Atlas Arcade · Complete dana example</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230071e3'/%3E%3Ctext x='32' y='45' font-family='Arial,sans-serif' font-size='38' font-weight='700' text-anchor='middle' fill='white'%3EA%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/vendor/dana-ui.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "react": "/vendor/react.js",
+          "react/jsx-runtime": "/vendor/react-jsx-runtime.js",
+          "react-dom/client": "/vendor/react-dom-client.js",
+          "recharts": "/vendor/recharts.js",
+          "htm/react": "/vendor/htm-react.js",
+          "@dana/dashboard": "/vendor/dana-dashboard.js",
+          "@dana/ui": "/vendor/dana-ui.js"
+        }
+      }
+    </script>
+    <style>
+      .example-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+      }
+      .example-table .dana-table th,
+      .example-table .dana-table td {
+        padding: 9px 8px;
+      }
+      .example-table .dana-table th {
+        font-size: 0.63rem;
+        letter-spacing: 0.035em;
+      }
+      .example-table .dana-table td.dana-mono {
+        font-size: 0.74rem;
+        white-space: nowrap;
+      }
+      .demo-inset {
+        background: var(--dana-control);
+        box-shadow: none;
+        border-radius: 18px;
+      }
+      .demo-label {
+        margin: 0 0 10px;
+        color: var(--dana-text-2);
+        font-size: 0.74rem;
+        font-weight: 700;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      .demo-copy {
+        margin: 0 0 14px;
+        color: var(--dana-text-2);
+        font-size: 0.86rem;
+        line-height: 1.5;
+      }
+      .demo-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 9px;
+      }
+      .demo-divider {
+        height: 1px;
+        margin: 16px 0;
+        background: var(--dana-hairline);
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <script type="module">
+      import React, { useState } from "react";
+      import { createRoot } from "react-dom/client";
+      import { html } from "htm/react";
+      import { dana, useDanaQuery } from "@dana/dashboard";
+      import {
+        Page,
+        Grid,
+        GlassCard,
+        ChartCard,
+        StatCard,
+        DataTable,
+        SegmentedControl,
+        Select,
+        Button,
+        Badge,
+        Spinner,
+        formatNumber,
+        formatDuration,
+        useTheme,
+        cx,
+      } from "@dana/ui";
+      import {
+        ResponsiveContainer,
+        ComposedChart,
+        Area,
+        Line,
+        BarChart,
+        Bar,
+        Cell,
+        XAxis,
+        YAxis,
+        CartesianGrid,
+        Tooltip,
+      } from "recharts";
+
+      const RANGE_OPTIONS = [
+        { label: "24 hours", value: "24h" },
+        { label: "7 days", value: "7d" },
+        { label: "30 days", value: "30d" },
+      ];
+      const PLATFORM_OPTIONS = [
+        { label: "All platforms", value: "all" },
+        { label: "Windows", value: "windows" },
+        { label: "macOS", value: "macos" },
+        { label: "Linux", value: "linux" },
+        { label: "Web", value: "web" },
+        { label: "iOS", value: "ios" },
+        { label: "Android", value: "android" },
+      ];
+      const PLAYGROUND_OPTIONS = [
+        { label: "Ready", value: "ready" },
+        { label: "Loading", value: "loading" },
+        { label: "Empty", value: "empty" },
+        { label: "Error", value: "error" },
+      ];
+      const TABLE_STATE_OPTIONS = [
+        { label: "Rows", value: "rows" },
+        { label: "Loading", value: "loading" },
+        { label: "Empty", value: "empty" },
+        { label: "Error", value: "error" },
+      ];
+      const RANGE_MS = { "24h": 86_400_000, "7d": 7 * 86_400_000, "30d": 30 * 86_400_000 };
+      const REGION_LABELS = { eu: "EU", us: "US", apac: "APAC", other: "Other" };
+      const PLATFORM_LABELS = {
+        windows: "Windows",
+        macos: "macOS",
+        linux: "Linux",
+        web: "Web",
+        ios: "iOS",
+        android: "Android",
+      };
+
+      function rangeFor(key) {
+        const to = new Date();
+        return { from: new Date(to.getTime() - (RANGE_MS[key] ?? RANGE_MS["7d"])), to };
+      }
+
+      function platformFilters(platform) {
+        return platform === "all" ? [] : [{ field: "platform", op: "eq", value: platform }];
+      }
+
+      function bucketLabel(iso, rangeKey) {
+        const d = new Date(iso);
+        if (rangeKey === "24h") return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        if (rangeKey === "7d") {
+          return `${d.toLocaleDateString([], { month: "short", day: "numeric" })} ${d.toLocaleTimeString([], { hour: "2-digit" })}`;
+        }
+        return d.toLocaleDateString([], { month: "short", day: "numeric" });
+      }
+
+      function shortDate(iso) {
+        return new Date(iso).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      }
+
+      function money(cents) {
+        if (cents === null || cents === undefined || Number.isNaN(cents)) return "—";
+        return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+      }
+
+      function palette(theme) {
+        const dark = theme === "dark";
+        return {
+          blue: dark ? "#2997ff" : "#0071e3",
+          purple: dark ? "#bf5af2" : "#af52de",
+          green: dark ? "#30d158" : "#34c759",
+          orange: dark ? "#ff9f0a" : "#ff9500",
+          teal: dark ? "#64d2ff" : "#32ade6",
+          red: dark ? "#ff453a" : "#d70015",
+          grid: dark ? "rgba(255,255,255,0.09)" : "rgba(15,23,42,0.08)",
+          axis: dark ? "rgba(235,235,245,0.62)" : "rgba(15,23,42,0.56)",
+          cursor: dark ? "rgba(255,255,255,0.05)" : "rgba(15,23,42,0.045)",
+          tooltipBg: dark ? "rgba(28,30,38,0.94)" : "rgba(255,255,255,0.94)",
+          tooltipBorder: dark ? "rgba(255,255,255,0.14)" : "rgba(15,23,42,0.08)",
+          tooltipText: dark ? "#f5f5f7" : "#0b1220",
+          platform: dark ? ["#2997ff", "#bf5af2", "#30d158", "#ff9f0a", "#64d2ff", "#ff453a"] : ["#0071e3", "#af52de", "#34c759", "#ff9500", "#32ade6", "#d70015"],
+          region: dark
+            ? { eu: "#2997ff", us: "#bf5af2", apac: "#30d158", other: "rgba(235,235,245,0.3)" }
+            : { eu: "#0071e3", us: "#af52de", apac: "#34c759", other: "rgba(15,23,42,0.28)" },
+          error: dark
+            ? { E_GPU: "#ff453a", E_NETWORK: "#ff9f0a", E_SAVE: "#bf5af2", E_AUDIO: "#64d2ff" }
+            : { E_GPU: "#d70015", E_NETWORK: "#ff9500", E_SAVE: "#af52de", E_AUDIO: "#32ade6" },
+        };
+      }
+
+      const ICONS = {
+        gauge: html`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 18a9 9 0 1 1 15 0" /><path d="m12 14 4-5" /><circle cx="12" cy="14" r="1.4" /></svg>`,
+        bolt: html`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4.5 13.5H11l-1 8.5 8.5-11.5H12l1-8.5Z" /></svg>`,
+        users: html`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 20a5.5 5.5 0 0 1 11 0" /><path d="M16 5.5a3 3 0 0 1 0 5.5" /><path d="M17.5 14.2A5.4 5.4 0 0 1 20.5 20" /></svg>`,
+        coin: html`<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M14.8 8.8c-.6-.6-1.6-1-2.8-1-1.6 0-2.8.8-2.8 2s1.1 1.7 2.8 2.1c1.8.4 3 1 3 2.3s-1.3 2.2-3 2.2c-1.3 0-2.4-.5-3-1.1M12 6.2v11.6" /></svg>`,
+      };
+
+      function statHint(query, fallback) {
+        if (query.error) return query.error.message;
+        if (query.loading) return "Loading…";
+        return fallback;
+      }
+
+      function Dashboard() {
+        const { theme } = useTheme();
+        const c = palette(theme);
+        const [rangeKey, setRangeKey] = useState("7d");
+        const [platform, setPlatform] = useState("all");
+        const [playground, setPlayground] = useState("ready");
+        const [tableMode, setTableMode] = useState("rows");
+        const [refreshing, setRefreshing] = useState(false);
+
+        const filters = platformFilters(platform);
+        const tsInterval = rangeKey === "24h" ? "hour" : "day";
+        const sessionsInterval = rangeKey === "24h" ? "hour" : "day";
+
+        const schemaQ = useDanaQuery((signal) => dana.schema(signal), []);
+
+        const fpsSummaryQ = useDanaQuery(
+          (signal) =>
+            dana.summary({
+              event: "fps_sample",
+              range: rangeFor(rangeKey),
+              filters,
+              metrics: [
+                { op: "avg", field: "fps", as: "avg_fps" },
+                { op: "p95", field: "fps", as: "p95_fps" },
+                { op: "count", as: "samples" },
+              ],
+              signal,
+            }),
+          [rangeKey, platform],
+        );
+
+        const sessionSummaryQ = useDanaQuery(
+          (signal) =>
+            dana.summary({
+              event: "session_complete",
+              range: rangeFor(rangeKey),
+              metrics: [
+                { op: "count_distinct", field: "session_id", as: "sessions" },
+                { op: "sum", field: "duration_ms", as: "total_play_ms" },
+                { op: "count", as: "session_events" },
+              ],
+              signal,
+            }),
+          [rangeKey],
+        );
+
+        const purchaseSummaryQ = useDanaQuery(
+          (signal) =>
+            dana.summary({
+              event: "purchase",
+              range: rangeFor(rangeKey),
+              filters: [{ field: "currency", op: "eq", value: "USD" }],
+              metrics: [
+                { op: "sum", field: "price_cents", as: "revenue_cents" },
+                { op: "count", as: "orders" },
+              ],
+              signal,
+            }),
+          [rangeKey],
+        );
+
+        const fatalSummaryQ = useDanaQuery(
+          (signal) =>
+            dana.summary({
+              event: "error_report",
+              range: rangeFor(rangeKey),
+              filters: [{ field: "fatal", op: "eq", value: true }],
+              metrics: [{ op: "count", as: "fatal_errors" }],
+              signal,
+            }),
+          [rangeKey],
+        );
+
+        const fpsTsQ = useDanaQuery(
+          (signal) =>
+            dana.timeseries({
+              event: "fps_sample",
+              range: rangeFor(rangeKey),
+              filters,
+              interval: tsInterval,
+              metrics: [
+                { op: "avg", field: "fps", as: "avg_fps" },
+                { op: "p95", field: "fps", as: "p95_fps" },
+              ],
+              signal,
+            }),
+          [rangeKey, platform, tsInterval],
+        );
+
+        const fpsDistQ = useDanaQuery(
+          (signal) =>
+            dana.distribution({
+              event: "fps_sample",
+              range: rangeFor(rangeKey),
+              filters,
+              field: "fps",
+              bins: 18,
+              signal,
+            }),
+          [rangeKey, platform],
+        );
+
+        const sessionsTsQ = useDanaQuery(
+          (signal) =>
+            dana.timeseries({
+              event: "session_complete",
+              range: rangeFor(rangeKey),
+              interval: sessionsInterval,
+              groupBy: ["region"],
+              filters: [{ field: "completed", op: "eq", value: true }],
+              metrics: [{ op: "count", as: "completed_sessions" }],
+              signal,
+            }),
+          [rangeKey, sessionsInterval],
+        );
+
+        const errorsQ = useDanaQuery(
+          (signal) =>
+            dana.breakdown({
+              event: "error_report",
+              range: rangeFor(rangeKey),
+              groupBy: ["error_code"],
+              metrics: [{ op: "count", as: "errors" }],
+              limit: 10,
+              signal,
+            }),
+          [rangeKey],
+        );
+
+        const sessionRowsQ = useDanaQuery(
+          (signal) =>
+            dana.rows({
+              event: "session_complete",
+              range: rangeFor(rangeKey),
+              fields: ["session_id", "duration_ms", "completed", "region", "is_premium", "started_at"],
+              limit: 8,
+              signal,
+            }),
+          [rangeKey],
+        );
+
+        function refreshAll() {
+          setRefreshing(true);
+          fpsSummaryQ.refresh();
+          sessionSummaryQ.refresh();
+          purchaseSummaryQ.refresh();
+          fatalSummaryQ.refresh();
+          fpsTsQ.refresh();
+          fpsDistQ.refresh();
+          sessionsTsQ.refresh();
+          errorsQ.refresh();
+          sessionRowsQ.refresh();
+          schemaQ.refresh();
+          window.setTimeout(() => setRefreshing(false), 1200);
+        }
+
+        function resetView() {
+          setRangeKey("7d");
+          setPlatform("all");
+          setPlayground("ready");
+          setTableMode("rows");
+        }
+
+        const tooltipStyle = {
+          background: c.tooltipBg,
+          border: `1px solid ${c.tooltipBorder}`,
+          borderRadius: 14,
+          boxShadow: theme === "dark" ? "0 18px 40px -18px rgba(0,0,0,.8)" : "0 18px 40px -18px rgba(15,23,42,.3)",
+          color: c.tooltipText,
+          fontSize: 12.5,
+          padding: "10px 12px",
+        };
+        const tooltipLabelStyle = { color: c.axis, fontSize: 11.5, marginBottom: 4 };
+
+        const fpsData = (fpsTsQ.data?.rows ?? []).map((row) => ({
+          label: bucketLabel(row.bucket ?? "", rangeKey),
+          avg: row.values.avg_fps,
+          p95: row.values.p95_fps,
+        }));
+
+        const dist = fpsDistQ.data;
+        const distributionData = (dist?.buckets ?? []).map((bucket) => ({
+          label: formatNumber(bucket.lower, { maximumFractionDigits: 0 }),
+          rangeLabel: `${formatNumber(bucket.lower, { maximumFractionDigits: 1 })}–${formatNumber(bucket.upper, { maximumFractionDigits: 1 })} fps`,
+          count: bucket.count,
+        }));
+
+        // Stacked-bar shape: one row per bucket with counts for each region key.
+        const sessionBucketMap = new Map();
+        for (const row of sessionsTsQ.data?.rows ?? []) {
+          const bucket = row.bucket ?? "";
+          if (!sessionBucketMap.has(bucket)) {
+            sessionBucketMap.set(bucket, {
+              bucket,
+              label: bucketLabel(bucket, rangeKey),
+              eu: 0,
+              us: 0,
+              apac: 0,
+              other: 0,
+            });
+          }
+          const entry = sessionBucketMap.get(bucket);
+          const rawRegion = row.group.region;
+          const key = rawRegion === "eu" || rawRegion === "us" || rawRegion === "apac" ? rawRegion : "other";
+          entry[key] = Number(row.values.completed_sessions ?? 0);
+        }
+        const sessionsData = Array.from(sessionBucketMap.values());
+
+        const errorData = (errorsQ.data?.rows ?? []).map((row) => ({
+          error_code: String(row.group.error_code ?? "unknown"),
+          errors: Number(row.values.errors ?? 0),
+        }));
+        const totalErrors = errorData.reduce((sum, row) => sum + row.errors, 0);
+        const fatalCount = fatalSummaryQ.data?.values.fatal_errors ?? null;
+
+        const sessionRows = (sessionRowsQ.data?.rows ?? []).map((row) => ({
+          id: row.event_id,
+          session_id: String(row.data.session_id ?? "—"),
+          duration: formatDuration(row.data.duration_ms),
+          completed: row.data.completed === true,
+          region: Object.prototype.hasOwnProperty.call(row.data, "region") ? row.data.region : null,
+          is_premium: Object.prototype.hasOwnProperty.call(row.data, "is_premium") ? row.data.is_premium : undefined,
+          started: row.data.started_at ? shortDate(row.data.started_at) : "—",
+        }));
+
+        const tableRows = tableMode === "rows" ? sessionRows : [];
+        const tableLoading = tableMode === "loading";
+        const tableError =
+          tableMode === "error"
+            ? "Simulated DataTable error. Choose Rows or press Try again to restore the session list."
+            : null;
+
+        const sessionColumns = [
+          {
+            key: "session",
+            label: "Session",
+            mono: true,
+            render: (row) => html`<span style=${{ fontWeight: 650 }}>${row.session_id}</span>`,
+          },
+          { key: "duration", label: "Duration", align: "right", mono: true, render: (row) => row.duration },
+          {
+            key: "completed",
+            label: "Completed",
+            render: (row) =>
+              html`<${Badge} tone=${row.completed ? "green" : "neutral"} dot>${row.completed ? "Completed" : "Incomplete"}<//>`,
+          },
+          {
+            key: "region",
+            label: "Region",
+            render: (row) =>
+              row.region
+                ? html`<${Badge} tone="accent">${row.region.toUpperCase()}<//>`
+                : html`<span style=${{ color: "var(--dana-text-3)" }}>—</span>`,
+          },
+          {
+            key: "plan",
+            label: "Plan",
+            render: (row) =>
+              row.is_premium === true
+                ? html`<${Badge} tone="purple">Premium<//>`
+                : html`<span style=${{ color: "var(--dana-text-3)" }}>${row.is_premium === false ? "Standard" : "—"}</span>`,
+          },
+          { key: "started", label: "Started", align: "right", mono: true, render: (row) => row.started },
+        ];
+
+        const fpsValues = fpsSummaryQ.data?.values;
+        const sessionValues = sessionSummaryQ.data?.values;
+        const purchaseValues = purchaseSummaryQ.data?.values;
+        const distStats = dist?.stats;
+        const playgroundKit = html`
+          <${GlassCard} padding="sm" className=${cx("demo-inset")}>
+            <div className="demo-label">ChartCard + full control kit</div>
+            <div className="demo-copy">
+              ChartCard handles loading, empty, and error states for every chart. These controls exercise the
+              remaining @dana/ui exports and SDK helpers.
+            </div>
+            <div className="demo-row">
+              <${Button} variant="primary" loading=${refreshing} onClick=${refreshAll}>Refresh everything<//>
+              <${Button} variant="secondary" onClick=${resetView}>Reset view<//>
+              <${Button} variant="ghost" onClick=${() => setPlatform("all")}>All platforms<//>
+              <${Button} variant="danger" onClick=${() => setPlayground("error")}>Simulate error<//>
+            </div>
+            <div className="demo-divider" />
+            <div className="demo-row">
+              <${Badge} tone="accent" dot>Live data<//>
+              <${Badge} tone="green" dot>Completed<//>
+              <${Badge} tone="orange">Beta<//>
+              <${Badge} tone="red" dot>Fatal<//>
+              <${Badge} tone="purple">Premium<//>
+              <${Badge} tone="teal">Tracked<//>
+              <${Badge} tone="neutral">Neutral<//>
+            </div>
+            <div className="demo-divider" />
+            <div className="demo-row">
+              <${Spinner} size=${16} />
+              <span className="demo-copy" style=${{ margin: 0 }}>
+                Spinner, Skeleton, EmptyState, and ErrorState also power the built-in states on this page.
+              </span>
+            </div>
+          <//>
+        `;
+
+        return html`
+          <${Page}
+            eyebrow="Complete example app"
+            title="Atlas Arcade"
+            subtitle="Every schema field type, every query operation, every @dana/ui component, and every ChartCard/DataTable state — in one live glass dashboard."
+            footer=${html`Atlas Arcade is a dana example app · powered by <strong>dana</strong> · schema revision ${schemaQ.data?.revision ?? "—"}`}
+          >
+            <div className="example-toolbar" role="group" aria-label="Dashboard controls">
+              <${Select}
+                ariaLabel="Filter FPS by platform"
+                value=${platform}
+                onChange=${setPlatform}
+                options=${PLATFORM_OPTIONS}
+              />
+              <${SegmentedControl}
+                ariaLabel="Time range"
+                options=${RANGE_OPTIONS}
+                value=${rangeKey}
+                onChange=${setRangeKey}
+              />
+              <${Button} size="sm" variant="secondary" loading=${refreshing} onClick=${refreshAll}>Refresh<//>
+            </div>
+            <${Grid} columns=${4}>
+              <${StatCard}
+                label="Average FPS"
+                tone="accent"
+                icon=${ICONS.gauge}
+                loading=${fpsSummaryQ.loading}
+                value=${formatNumber(fpsValues?.avg_fps, { maximumFractionDigits: 1 })}
+                hint=${statHint(
+                  fpsSummaryQ,
+                  `${formatNumber(fpsValues?.samples, { compact: true })} samples${platform === "all" ? "" : ` · ${PLATFORM_LABELS[platform]}`}`,
+                )}
+              />
+              <${StatCard}
+                label="P95 FPS"
+                tone="purple"
+                icon=${ICONS.bolt}
+                loading=${fpsSummaryQ.loading}
+                value=${formatNumber(fpsValues?.p95_fps, { maximumFractionDigits: 1 })}
+                hint=${statHint(fpsSummaryQ, "95th percentile frame rate — what stutters feel like")}
+              />
+              <${StatCard}
+                label="Sessions"
+                tone="teal"
+                icon=${ICONS.users}
+                loading=${sessionSummaryQ.loading}
+                value=${formatNumber(sessionValues?.sessions)}
+                hint=${statHint(
+                  sessionSummaryQ,
+                  `${formatNumber(sessionValues?.session_events, { compact: true })} session events · ${formatDuration(sessionValues?.total_play_ms)} played`,
+                )}
+              />
+              <${StatCard}
+                label="Gross revenue"
+                tone="green"
+                icon=${ICONS.coin}
+                loading=${purchaseSummaryQ.loading}
+                value=${money(purchaseValues?.revenue_cents)}
+                hint=${statHint(purchaseSummaryQ, `${formatNumber(purchaseValues?.orders)} USD orders · excluding EUR/JPY`)}
+              />
+            <//>
+
+            <${Grid} columns=${2}>
+              <${ChartCard}
+                title="Frame rate over time"
+                subtitle=${`Average and 95th percentile FPS · ${tsInterval} buckets · platform filter applies.`}
+                actions=${html`<${Badge} tone="accent" dot>Average<//><${Badge} tone="purple" dot>P95<//>`}
+                loading=${fpsTsQ.loading}
+                error=${fpsTsQ.error}
+                empty=${fpsData.length === 0}
+                emptyTitle="No FPS samples in this view"
+                emptyMessage="Try a wider time range or another platform."
+                onRetry=${fpsTsQ.refresh}
+                footer=${fpsTsQ.data
+                  ? `${formatNumber(fpsTsQ.data.meta.scanned, { compact: true })} fps_sample events scanned · ${fpsData.length} ${fpsData.length === 1 ? "bucket" : "buckets"}`
+                  : undefined}
+              >
+                <div style=${{ height: 300 }}>
+                  <${ResponsiveContainer} width="100%" height="100%">
+                    <${ComposedChart} data=${fpsData} margin=${{ top: 8, right: 12, bottom: 0, left: -12 }}>
+                      <defs>
+                        <linearGradient id="fpsGradient" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor=${c.blue} stopOpacity=${0.34} />
+                          <stop offset="100%" stopColor=${c.blue} stopOpacity=${0.02} />
+                        </linearGradient>
+                      </defs>
+                      <${CartesianGrid} vertical=${false} stroke=${c.grid} strokeDasharray="3 6" />
+                      <${XAxis}
+                        dataKey="label"
+                        tickLine=${false}
+                        axisLine=${false}
+                        tickMargin=${10}
+                        minTickGap=${28}
+                        tick=${{ fill: c.axis, fontSize: 11.5 }}
+                      />
+                      <${YAxis}
+                        width=${40}
+                        domain=${["auto", "auto"]}
+                        tickLine=${false}
+                        axisLine=${false}
+                        tick=${{ fill: c.axis, fontSize: 11.5 }}
+                        tickCount=${4}
+                      />
+                      <${Tooltip}
+                        contentStyle=${tooltipStyle}
+                        labelStyle=${tooltipLabelStyle}
+                        cursor=${{ stroke: c.grid, strokeWidth: 1 }}
+                        formatter=${(value, name) => [formatNumber(value, { maximumFractionDigits: 1 }), name === "avg" ? "Average FPS" : "P95 FPS"]}
+                      />
+                      <${Area}
+                        type="monotone"
+                        dataKey="avg"
+                        stroke=${c.blue}
+                        strokeWidth=${2.6}
+                        fill="url(#fpsGradient)"
+                        dot=${fpsData.length <= 1 ? { r: 4, fill: c.blue, strokeWidth: 0 } : false}
+                        activeDot=${{ r: 5, strokeWidth: 2, stroke: c.blue }}
+                        connectNulls
+                        isAnimationActive=${false}
+                      />
+                      <${Line}
+                        type="monotone"
+                        dataKey="p95"
+                        stroke=${c.purple}
+                        strokeWidth=${2}
+                        strokeDasharray="5 5"
+                        dot=${fpsData.length <= 1 ? { r: 4, fill: c.purple, strokeWidth: 0 } : false}
+                        activeDot=${{ r: 4, fill: c.purple }}
+                        connectNulls
+                        isAnimationActive=${false}
+                      />
+                    <//>
+                  <//>
+                </div>
+              <//>
+
+              <${ChartCard}
+                title="Frame-time distribution"
+                subtitle="Histogram of every fps_sample in the current range and platform."
+                loading=${fpsDistQ.loading}
+                error=${fpsDistQ.error}
+                empty=${(distStats?.count ?? 0) === 0}
+                emptyTitle="No FPS samples to bin"
+                emptyMessage="A histogram appears after at least one fps_sample event is stored."
+                onRetry=${fpsDistQ.refresh}
+                footer=${distStats && distStats.count > 0
+                  ? `P50 ${formatNumber(distStats.p50, { maximumFractionDigits: 1 })} fps · P90 ${formatNumber(distStats.p90, { maximumFractionDigits: 1 })} · P95 ${formatNumber(distStats.p95, { maximumFractionDigits: 1 })} · P99 ${formatNumber(distStats.p99, { maximumFractionDigits: 1 })} · ${formatNumber(distStats.count, { compact: true })} samples`
+                  : undefined}
+              >
+                <div style=${{ height: 300 }}>
+                  <${ResponsiveContainer} width="100%" height="100%">
+                    <${BarChart} data=${distributionData} margin=${{ top: 8, right: 8, bottom: 4, left: -18 }}>
+                      <${CartesianGrid} vertical=${false} stroke=${c.grid} strokeDasharray="3 6" />
+                      <${XAxis} dataKey="label" hide />
+                      <${YAxis}
+                        width=${40}
+                        allowDecimals=${false}
+                        tickLine=${false}
+                        axisLine=${false}
+                        tick=${{ fill: c.axis, fontSize: 11.5 }}
+                      />
+                      <${Tooltip}
+                        contentStyle=${tooltipStyle}
+                        labelStyle=${tooltipLabelStyle}
+                        cursor=${{ fill: c.cursor }}
+                        labelFormatter=${(_label, payload) => payload?.[0]?.payload?.rangeLabel ?? _label}
+                        formatter=${(value) => [formatNumber(value, { compact: true }), "Samples"]}
+                      />
+                      <${Bar} dataKey="count" fill=${c.blue} radius=${[6, 6, 2, 2]} maxBarSize=${16} isAnimationActive=${false} />
+                    <//>
+                  <//>
+                </div>
+              <//>
+            <//>
+
+            <${Grid} columns=${2}>
+              <${ChartCard}
+                title="Sessions by region"
+                subtitle=${`Completed sessions grouped by optional region and ${sessionsInterval} bucket; missing region becomes Other.`}
+                actions=${html`<${Badge} tone="accent" dot>EU<//><${Badge} tone="purple" dot>US<//><${Badge} tone="green" dot>APAC<//><${Badge} tone="neutral" dot>Other<//>`}
+                loading=${sessionsTsQ.loading}
+                error=${sessionsTsQ.error}
+                empty=${sessionsData.length === 0}
+                emptyTitle="No completed sessions in this view"
+                emptyMessage="Try 7 or 30 days; 24 hours may have too few completed sessions."
+                onRetry=${sessionsTsQ.refresh}
+                footer=${sessionsTsQ.data
+                  ? `${formatNumber(sessionsTsQ.data.meta.scanned, { compact: true })} session_complete events scanned · only completed = true are charted`
+                  : undefined}
+              >
+                <div style=${{ height: 300 }}>
+                  <${ResponsiveContainer} width="100%" height="100%">
+                    <${BarChart} data=${sessionsData} margin=${{ top: 8, right: 12, bottom: 0, left: -14 }} barCategoryGap="26%">
+                      <${CartesianGrid} vertical=${false} stroke=${c.grid} strokeDasharray="3 6" />
+                      <${XAxis}
+                        dataKey="label"
+                        tickLine=${false}
+                        axisLine=${false}
+                        tickMargin=${10}
+                        minTickGap=${24}
+                        tick=${{ fill: c.axis, fontSize: 11.5 }}
+                      />
+                      <${YAxis}
+                        width=${38}
+                        allowDecimals=${false}
+                        tickLine=${false}
+                        axisLine=${false}
+                        tick=${{ fill: c.axis, fontSize: 11.5 }}
+                      />
+                      <${Tooltip}
+                        contentStyle=${tooltipStyle}
+                        labelStyle=${tooltipLabelStyle}
+                        cursor=${{ fill: c.cursor }}
+                        formatter=${(value, name) => [formatNumber(value, { compact: true }), REGION_LABELS[name] ?? name]}
+                      />
+                      <${Bar} dataKey="eu" name="eu" stackId="regions" fill=${c.region.eu} maxBarSize=${26} isAnimationActive=${false} />
+                      <${Bar} dataKey="us" name="us" stackId="regions" fill=${c.region.us} maxBarSize=${26} isAnimationActive=${false} />
+                      <${Bar} dataKey="apac" name="apac" stackId="regions" fill=${c.region.apac} maxBarSize=${26} isAnimationActive=${false} />
+                      <${Bar} dataKey="other" name="other" stackId="regions" fill=${c.region.other} radius=${[5, 5, 0, 0]} maxBarSize=${26} isAnimationActive=${false} />
+                    <//>
+                  <//>
+                </div>
+              <//>
+
+              <${ChartCard}
+                title="Errors by type"
+                subtitle="breakdown of error_report counts by error_code, including the fatal filter summary."
+                actions=${fatalCount !== null
+                  ? html`<${Badge} tone="red" dot>${formatNumber(fatalCount)} fatal<//>`
+                  : undefined}
+                loading=${errorsQ.loading}
+                error=${errorsQ.error}
+                empty=${errorData.length === 0}
+                emptyTitle="No error reports in this view"
+                emptyMessage="A quiet week! Widen the range to inspect historical error reports."
+                onRetry=${errorsQ.refresh}
+                footer=${errorData.length > 0
+                  ? `${formatNumber(totalErrors, { compact: true })} error_report events across ${errorData.length} error codes · ${formatNumber(fatalCount ?? 0)} marked fatal`
+                  : undefined}
+              >
+                <div style=${{ height: 300 }}>
+                  <${ResponsiveContainer} width="100%" height="100%">
+                    <${BarChart} layout="vertical" data=${errorData} margin=${{ top: 4, right: 24, bottom: 4, left: 4 }} barCategoryGap="30%">
+                      <${CartesianGrid} horizontal=${false} stroke=${c.grid} strokeDasharray="3 6" />
+                      <${XAxis} type="number" hide allowDecimals=${false} />
+                      <${YAxis}
+                        type="category"
+                        dataKey="error_code"
+                        width=${96}
+                        tickLine=${false}
+                        axisLine=${false}
+                        tick=${{ fill: c.axis, fontSize: 11.5, fontFamily: "var(--dana-mono)" }}
+                      />
+                      <${Tooltip}
+                        contentStyle=${tooltipStyle}
+                        labelStyle=${tooltipLabelStyle}
+                        cursor=${{ fill: c.cursor }}
+                        formatter=${(value) => [formatNumber(value, { compact: true }), "reports"]}
+                      />
+                      <${Bar} dataKey="errors" radius=${[8, 8, 8, 8]} barSize=${22} isAnimationActive=${false}>${errorData.map(
+                        (entry) => html`<${Cell} key=${entry.error_code} fill=${c.error[entry.error_code] ?? c.blue} />`,
+                      )}<//>
+                    <//>
+                  <//>
+                </div>
+              <//>
+            <//>
+
+            <${Grid} columns=${2}>
+              <${DataTable}
+                className="example-table"
+                title="Recent sessions"
+                subtitle="rows query · newest 8 sessions · optional region and plan may be omitted."
+                actions=${html`<${SegmentedControl}
+                  size="sm"
+                  ariaLabel="Table display state"
+                  options=${TABLE_STATE_OPTIONS}
+                  value=${tableMode}
+                  onChange=${setTableMode}
+                />`}
+                columns=${sessionColumns}
+                rows=${tableRows}
+                rowKey=${(row) => row.id}
+                loading=${tableLoading}
+                error=${tableError}
+                onRetry=${() => setTableMode("rows")}
+                emptyTitle="No sessions in this view"
+                emptyMessage="Switch to Rows or try a wider time range."
+              />
+
+              <${ChartCard}
+                title="State playground"
+                subtitle="Switch ChartCard between all four states; Ready also previews every glass control."
+                actions=${html`<${SegmentedControl}
+                  size="sm"
+                  ariaLabel="ChartCard display state"
+                  options=${PLAYGROUND_OPTIONS}
+                  value=${playground}
+                  onChange=${setPlayground}
+                />`}
+                loading=${playground === "loading"}
+                error=${playground === "error" ? "Simulated error from the state playground — press Try again or choose Ready." : null}
+                empty=${playground === "empty"}
+                emptyTitle="Simulated empty result"
+                emptyMessage="No rows matched this demo query. Choose Ready to restore the control kit."
+                onRetry=${() => setPlayground("ready")}
+              >
+                ${playgroundKit}
+              <//>
+            <//>
+          <//>
+        `;
+      }
+
+      createRoot(document.getElementById("root")).render(html`<${Dashboard} />`);
+    </script>
+  </body>
+</html>

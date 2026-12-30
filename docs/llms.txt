@@ -1,0 +1,62 @@
+# dana — donix analytics
+
+dana is a generic, schema-driven analytics service. A deployment has one master key. The master key creates applications and publishes each application's event schema and dashboard. Applications embed a public ingestion key and send events tagged with a device ID. Dashboards are single HTML files hosted by dana with hosted React, Recharts, an Apple-inspired glass UI kit, and a schema-aware data SDK. Every dashboard is wrapped in dana's host shell: the main dashboard is the default page, and the always-present app-branded system header contains the Dashboard link, one direct item per schema event type (labeled by its optional schema `display_name`, falling back to the raw event key), and the light/dark mode toggle. Each event-type header item opens a built-in trivial data browser with raw records, header filters, search, pagination, and delete; switch event types from the header (there is no type selector inside the browser).
+
+Replace `{DANA_URL}` with the deployment base URL (for example `http://localhost:8080`).
+
+## Credentials
+
+| Credential | Header | Use |
+| --- | --- | --- |
+| Master key (`DANA_MASTER_KEY`) | `Authorization: Bearer <master>` | `/v1/admin/*` only. Never embed in an application or dashboard. |
+| Application public key (`dpk_...`) | `Authorization: Bearer <public key>` | `POST /v1/ingest` and `GET /v1/schema`. Safe to embed in a client. Never grants reads of analytics or admin access. |
+| Dashboard token (`drd_...`) | `Authorization: Bearer <read token>` | `POST /v1/query`, `GET /v1/dashboard/schema`, and `POST /v1/dashboard/events/delete` for its own application. Issued in the dashboard sharing link fragment; grants read access plus permanent deletion of raw events via the built-in data browser. |
+
+## Five-step agent workflow
+
+1. **Create the application** with the master key: `POST /v1/admin/apps` with `{"name":"My Game"}`. Save `app.id`, `app.public_key`, and `app.schema_revision` (0).
+2. **Publish the schema**: `POST /v1/admin/apps/{app_id}/schema/preview` with `{"base_revision":0,"schema":{...}}`, inspect `breaking` and event changes, then `PUT /v1/admin/apps/{app_id}/schema` with the same body.
+3. **Ingest events** from the application using its public key: `POST /v1/ingest` with `{"events":[...]}`. Every event needs `type`, `device_id`, and `data`.
+4. **Build and publish the dashboard**: start from `/docs/examples/dashboard.html`, customize the single HTML file, then `PUT /v1/admin/apps/{app_id}/dashboard` with `{"html":"<!doctype html>..."}`. Do not build a header, brand bar, or theme toggle inside dashboard HTML — the system header already shows the app branding, Dashboard, every event type by name, and light/dark mode. Save the returned `dashboard.url` containing `#k=<read token>`. Opening it shows the main dashboard by default; the header's event-type items open their built-in data browsers.
+5. **Query and verify** through the dashboard SDK (`@dana/dashboard`) or `POST /v1/query` with the read token. Never query with the master key or public key.
+
+## Dashboard host shell and data browsers
+
+- `{DANA_URL}/d/{dashboard_id}#k=<read token>` is the default main-dashboard page. dana serves its host shell there and embeds the uploaded HTML at `/d/{dashboard_id}/frame#k=<read token>`.
+- The system header is always present and carries **the app branding**: application initial mark + application name, both linking back to the default Dashboard. It also contains the **Dashboard** item, **one direct header item per schema event type** (labeled by the event's optional schema `display_name` or the raw key when absent, e.g. `FPS Sample`, `Session Complete` or `fps_sample`, `session_complete`; horizontally scrollable when there are many), the active schema revision, and the **light/dark mode toggle**. Header links always navigate to the raw-key data-browser URL `/d/{dashboard_id}/data/{event_type}`.
+- The uploaded dashboard must not render its own header/brand bar or ThemeToggle; it owns only the page content beneath the system header. Put page controls (range, filters, refresh) in a content toolbar/card. Theme uses dana's `useTheme`/`data-theme`/`localStorage` and stays in sync between the header and the dashboard iframe.
+- Each event-type header item opens `{DANA_URL}/d/{dashboard_id}/data/{event_type}#k=<read token>`. The built-in browser is a trivial raw-record panel: newest-first, all stored records (`range.all`), 25 rows per page with Previous/Next (`rows` `limit`+`offset`), schema fields as columns plus `occurred_at`, `device_id`, `event_id`, and a Delete action per row; missing optional fields render as `—`; payload-free events show metadata columns only.
+- **Search:** every data browser has a search field. Submitting a term filters via `rows` `search` — a case-insensitive substring match across `device_id`, `event_id`, and every schema field value (booleans searchable as `true`/`false`; `%` and `_` are literal). Totals/pagination reflect the matching set; clearing the field restores all rows. `/d/{dashboard_id}/data` opens the first event type.
+- **Delete:** each row's Delete action opens a confirmation dialog; confirming calls `POST /v1/dashboard/events/delete` with `{"event":"<type>","ids":["evt_..."]}` using the dashboard token. Deletion is permanent, limited to the token's application and one event type, and up to 100 IDs per call. The table refreshes and totals update. Because the sharing link now permits deleting raw events, treat it as a sensitive capability.
+- Header navigation is client-side and keeps `#k=...` in the URL. A tokenless data browser shows a read-token error; a removed event type disappears from the header and its old browser URL shows "Event type not found".
+## Schema-change contract
+
+- Every apply creates a new immutable revision. Send `base_revision`; a stale value returns `409 revision_conflict`.
+- Event types accept optional `display_name` (non-blank, at most 80 characters) for readable header/browser labels; raw keys remain the API/URL/query identifiers, and changing `display_name` is metadata-only (not a breaking change).
+- Compatible changes keep all events: adding an event type, adding an optional field, loosening constraints, widening an integer to a number.
+- Breaking changes require `allow_breaking: true`: removing an event type or field, changing a type incompatibly, adding a required field, or tightening constraints.
+- Preview always reports exact `events_kept` and `events_purged` counts. Applying a breaking change deletes existing events that no longer validate against the new schema and keeps the ones that still validate.
+- Clients sending an old payload get `schema_outdated` with field-level issues and the current revision; a removed event type gets `event_type_removed`. Every ingestion response carries `schema_revision` and `X-Dana-Schema-Revision`. `GET /v1/schema` lets a client check proactively.
+
+## Source documentation
+
+Retrieve these as raw Markdown. They are embedded in the dana binary.
+
+- `/llms.txt` — this index
+- `/docs/admin-api.md` — master-key API, schema preview/apply, dashboard publishing and token rotation
+- `/docs/schemas.md` — schema format, validation rules, limits, compatibility, purge semantics, full game schema
+- `/docs/ingestion.md` — public ingestion, batch semantics, error codes, schema-drift alerts, limits
+- `/docs/dashboard.md` — single-HTML dashboard contract, host shell/header + built-in data browsers, import map, `@dana/ui` glass components, `@dana/dashboard` SDK and hooks
+- `/docs/querying.md` — query operations, metrics, filters, search, buckets, offsets, delete endpoint, response shapes
+- `/docs/examples/game.md` — complete game walkthrough from application creation through a breaking schema change
+- `/docs/examples/dashboard.html` — downloadable working starter dashboard (plain text)
+- `/docs/development.md` — source build, architecture, configuration, Docker/Helm, tests, and release checklist
+
+## Non-negotiable rules for generated code
+
+- Timestamps are UTC, RFC3339. Ranges are half-open: `from <= occurred_at < to`. Event payload fields are flat scalars only; unknown fields are rejected, not dropped.
+- Dashboards are a single HTML file with an inline `<script type="importmap">` mapping `react`, `react/jsx-runtime`, `react-dom/client`, `recharts`, `htm/react`, `@dana/dashboard`, and `@dana/ui` to `/vendor/*.js`. Use `htm/react` tagged templates, not JSX; there is no compiler or eval in dashboard CSP.
+- Do not add a brand/top bar or ThemeToggle inside dashboard HTML; the system header supplies app branding, navigation, light/dark mode, and raw data browsing. Controls such as filters/ranges belong in a content toolbar below the page hero.
+- Dashboards cannot load external scripts, fonts, images, or make cross-origin requests. Use the hosted modules and data URIs only.
+- Never put the master key or ingestion public key in dashboard HTML. The SDK reads the dashboard token from `#k=` automatically.
+- The dashboard token permits querying and deleting raw events for its application (via the built-in data browser or API); it never permits admin actions or ingestion.

@@ -1,0 +1,950 @@
+/* dana UI — Apple-inspired glass design system for analytics dashboards. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --dana-font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
+  --dana-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --dana-bg-color: #edf2f9;
+  --dana-bg-image:
+    radial-gradient(1100px 620px at 6% -12%, rgba(0, 113, 227, 0.2), transparent 60%),
+    radial-gradient(900px 600px at 96% -6%, rgba(175, 82, 222, 0.16), transparent 62%),
+    radial-gradient(1000px 700px at 52% 112%, rgba(52, 199, 89, 0.14), transparent 62%),
+    linear-gradient(180deg, #f8fafd 0%, #e9eff7 100%);
+  --dana-text: #0b1220;
+  --dana-text-2: rgba(15, 23, 42, 0.62);
+  --dana-text-3: rgba(15, 23, 42, 0.42);
+  --dana-glass: rgba(255, 255, 255, 0.55);
+  --dana-glass-strong: rgba(255, 255, 255, 0.68);
+  --dana-glass-solid: rgba(255, 255, 255, 0.95);
+  --dana-glass-border: rgba(255, 255, 255, 0.78);
+  --dana-hairline: rgba(15, 23, 42, 0.08);
+  --dana-shadow:
+    0 24px 60px -26px rgba(15, 23, 42, 0.3),
+    0 2px 8px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  --dana-control: rgba(255, 255, 255, 0.58);
+  --dana-control-hover: rgba(255, 255, 255, 0.82);
+  --dana-segment-active: rgba(255, 255, 255, 0.94);
+  --dana-table-head: rgba(248, 250, 253, 0.72);
+  --dana-row-hover: rgba(255, 255, 255, 0.45);
+  --dana-focus: rgba(0, 113, 227, 0.45);
+  --dana-skeleton-a: rgba(15, 23, 42, 0.07);
+  --dana-skeleton-b: rgba(15, 23, 42, 0.13);
+  --dana-accent: #0071e3;
+  --dana-green: #248a3d;
+  --dana-orange: #c93400;
+  --dana-red: #d70015;
+  --dana-purple: #8944ab;
+  --dana-teal: #0071a4;
+  --dana-radius-xl: 28px;
+  --dana-radius-lg: 20px;
+  --dana-radius-md: 14px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --dana-bg-color: #070a12;
+  --dana-bg-image:
+    radial-gradient(1000px 620px at 8% -12%, rgba(41, 151, 255, 0.2), transparent 60%),
+    radial-gradient(900px 620px at 95% -8%, rgba(175, 82, 222, 0.17), transparent 62%),
+    radial-gradient(1000px 700px at 50% 114%, rgba(48, 209, 88, 0.1), transparent 62%),
+    linear-gradient(180deg, #0b1020 0%, #06080f 100%);
+  --dana-text: #f5f5f7;
+  --dana-text-2: rgba(235, 235, 245, 0.66);
+  --dana-text-3: rgba(235, 235, 245, 0.4);
+  --dana-glass: rgba(28, 30, 38, 0.52);
+  --dana-glass-strong: rgba(22, 24, 31, 0.66);
+  --dana-glass-solid: rgba(28, 30, 38, 0.96);
+  --dana-glass-border: rgba(255, 255, 255, 0.12);
+  --dana-hairline: rgba(255, 255, 255, 0.09);
+  --dana-shadow:
+    0 30px 70px -28px rgba(0, 0, 0, 0.82),
+    0 2px 8px rgba(0, 0, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --dana-control: rgba(255, 255, 255, 0.08);
+  --dana-control-hover: rgba(255, 255, 255, 0.14);
+  --dana-segment-active: rgba(255, 255, 255, 0.16);
+  --dana-table-head: rgba(28, 30, 38, 0.78);
+  --dana-row-hover: rgba(255, 255, 255, 0.035);
+  --dana-focus: rgba(41, 151, 255, 0.6);
+  --dana-skeleton-a: rgba(255, 255, 255, 0.07);
+  --dana-skeleton-b: rgba(255, 255, 255, 0.14);
+  --dana-accent: #2997ff;
+  --dana-green: #30d158;
+  --dana-orange: #ff9f0a;
+  --dana-red: #ff453a;
+  --dana-purple: #bf5af2;
+  --dana-teal: #64d2ff;
+}
+
+html {
+  background-color: var(--dana-bg-color);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--dana-bg-color);
+  background-image: var(--dana-bg-image);
+  background-attachment: fixed;
+  color: var(--dana-text);
+  font-family: var(--dana-font);
+  font-size: 16px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.35s ease, color 0.35s ease;
+}
+
+::selection {
+  background: rgba(0, 113, 227, 0.24);
+}
+
+button,
+select,
+input {
+  font-family: inherit;
+}
+
+button:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--dana-focus);
+  outline-offset: 2px;
+}
+
+.dana-mono {
+  font-family: var(--dana-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Page shell ---------------------------------------------------------------- */
+
+.dana-page {
+  min-height: 100vh;
+  padding-bottom: 24px;
+}
+
+.dana-topbar-wrap {
+  position: sticky;
+  top: 14px;
+  z-index: 30;
+  padding: 0 20px;
+  pointer-events: none;
+}
+
+.dana-topbar {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 9px 11px 9px 20px;
+  border-radius: 999px;
+  background: var(--dana-glass-strong);
+  min-height: 58px;
+}
+
+.dana-topbar-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--dana-text);
+  font-size: 0.94rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dana-topbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+
+.dana-brand-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  color: #ffffff;
+  background: linear-gradient(145deg, #3aa0ff, #0071e3 55%, #6a5cff);
+  box-shadow: 0 6px 14px -5px rgba(0, 113, 227, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  font-size: 0.86rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.dana-page-inner {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 44px 24px 64px;
+}
+
+.dana-hero {
+  max-width: 860px;
+  margin: 28px 0 34px;
+}
+
+.dana-eyebrow {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--dana-accent);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.dana-page-title {
+  margin: 0;
+  font-size: clamp(2.25rem, 5.4vw, 3.7rem);
+  font-weight: 700;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  color: var(--dana-text);
+}
+
+.dana-page-subtitle {
+  margin: 18px 0 0;
+  max-width: 720px;
+  color: var(--dana-text-2);
+  font-size: clamp(1rem, 1.5vw, 1.16rem);
+  line-height: 1.55;
+  letter-spacing: -0.012em;
+}
+
+.dana-page-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.dana-footer {
+  margin-top: 34px;
+  text-align: center;
+  color: var(--dana-text-3);
+  font-size: 0.8rem;
+}
+
+/* Glass & cards ------------------------------------------------------------- */
+
+.dana-glass {
+  position: relative;
+  background: var(--dana-glass);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--dana-glass-border);
+  box-shadow: var(--dana-shadow);
+  border-radius: var(--dana-radius-xl);
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .dana-glass {
+    background: var(--dana-glass-solid);
+  }
+}
+
+.dana-card {
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.dana-pad-none { padding: 0; }
+.dana-pad-sm { padding: 16px; }
+.dana-pad-md { padding: 22px; }
+.dana-pad-lg { padding: clamp(20px, 2.4vw, 28px); }
+
+.dana-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.dana-card-title {
+  margin: 0;
+  color: var(--dana-text);
+  font-size: 1.08rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+
+.dana-card-subtitle {
+  margin: 5px 0 0;
+  color: var(--dana-text-2);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.dana-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.dana-card-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--dana-hairline);
+  color: var(--dana-text-2);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.dana-chart-body {
+  min-height: 260px;
+  min-width: 0;
+}
+
+.dana-chart-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding-top: 4px;
+}
+
+.dana-chart-body .recharts-cartesian-axis-tick-value,
+.dana-chart-body .recharts-polar-angle-axis-tick-value {
+  fill: var(--dana-text-2);
+  font-size: 12px;
+}
+
+.dana-chart-body .recharts-legend-item-text {
+  color: var(--dana-text-2) !important;
+  font-size: 12px;
+}
+
+/* Grid ---------------------------------------------------------------------- */
+
+.dana-grid {
+  display: grid;
+  gap: 20px;
+  align-items: stretch;
+}
+
+.dana-grid-1 { grid-template-columns: minmax(0, 1fr); }
+.dana-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dana-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.dana-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.dana-grid > * {
+  min-width: 0;
+}
+
+/* Segmented control --------------------------------------------------------- */
+
+.dana-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--dana-hairline);
+  border-radius: 999px;
+  background: rgba(118, 118, 128, 0.13);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dana-segmented::-webkit-scrollbar {
+  display: none;
+}
+
+.dana-segment {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 7px 15px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dana-text-2);
+  font-size: 0.84rem;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.dana-segment:hover {
+  color: var(--dana-text);
+}
+
+.dana-segment.is-active {
+  background: var(--dana-segment-active);
+  color: var(--dana-text);
+  font-weight: 650;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.04);
+}
+
+.dana-segmented-sm .dana-segment {
+  padding: 5px 11px;
+  font-size: 0.78rem;
+}
+
+/* Buttons ------------------------------------------------------------------- */
+
+.dana-button {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-weight: 600;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease, filter 0.18s ease, opacity 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.dana-button-md {
+  padding: 10px 18px;
+  font-size: 0.9rem;
+}
+
+.dana-button-sm {
+  padding: 7px 13px;
+  font-size: 0.81rem;
+}
+
+.dana-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.dana-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dana-button-primary {
+  color: #ffffff;
+  background: linear-gradient(180deg, #369cff 0%, #0071e3 100%);
+  box-shadow: 0 8px 18px -8px rgba(0, 113, 227, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+.dana-button-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.dana-button-secondary {
+  color: var(--dana-text);
+  background: var(--dana-control);
+  border-color: var(--dana-glass-border);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+.dana-button-secondary:hover:not(:disabled) {
+  background: var(--dana-control-hover);
+}
+
+.dana-button-ghost {
+  color: var(--dana-text-2);
+  background: transparent;
+}
+
+.dana-button-ghost:hover:not(:disabled) {
+  color: var(--dana-text);
+  background: var(--dana-control);
+}
+
+.dana-button-danger {
+  color: #ffffff;
+  background: linear-gradient(180deg, #ff625a 0%, #e5342b 100%);
+  box-shadow: 0 8px 18px -8px rgba(229, 52, 43, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+.dana-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  color: var(--dana-text);
+  background: var(--dana-control);
+  border: 1px solid var(--dana-glass-border);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, transform 0.15s ease;
+}
+
+.dana-icon-button:hover {
+  background: var(--dana-control-hover);
+}
+
+.dana-icon-button:active {
+  transform: scale(0.94);
+}
+
+/* Select -------------------------------------------------------------------- */
+
+.dana-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.dana-select select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding: 8px 36px 8px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--dana-glass-border);
+  background: var(--dana-control);
+  color: var(--dana-text);
+  font-size: 0.85rem;
+  font-weight: 550;
+  line-height: 1.25;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  transition: background 0.18s ease;
+}
+
+.dana-select select:hover {
+  background: var(--dana-control-hover);
+}
+
+.dana-select select option {
+  color: #111827;
+  background: #ffffff;
+}
+
+[data-theme="dark"] .dana-select select option {
+  color: #f5f5f7;
+  background: #1c1c1e;
+}
+
+.dana-select-chevron {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  color: var(--dana-text-2);
+  pointer-events: none;
+}
+
+/* Tones, badges ------------------------------------------------------------- */
+
+.dana-tone-accent { --tone: var(--dana-accent); --tone-soft: rgba(0, 113, 227, 0.13); }
+.dana-tone-green { --tone: var(--dana-green); --tone-soft: rgba(52, 199, 89, 0.16); }
+.dana-tone-orange { --tone: var(--dana-orange); --tone-soft: rgba(255, 159, 10, 0.17); }
+.dana-tone-red { --tone: var(--dana-red); --tone-soft: rgba(255, 59, 48, 0.14); }
+.dana-tone-purple { --tone: var(--dana-purple); --tone-soft: rgba(175, 82, 222, 0.15); }
+.dana-tone-teal { --tone: var(--dana-teal); --tone-soft: rgba(100, 210, 255, 0.18); }
+.dana-tone-neutral { --tone: var(--dana-text-2); --tone-soft: rgba(118, 118, 128, 0.15); }
+
+.dana-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--tone);
+  background: var(--tone-soft);
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+}
+
+.dana-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+/* Stat cards ---------------------------------------------------------------- */
+
+.dana-stat {
+  display: flex;
+  flex-direction: column;
+  min-height: 158px;
+}
+
+.dana-stat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.dana-stat-label {
+  color: var(--dana-text-2);
+  font-size: 0.82rem;
+  font-weight: 600;
+  letter-spacing: 0.005em;
+}
+
+.dana-stat-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  color: var(--tone);
+  background: var(--tone-soft);
+  flex-shrink: 0;
+}
+
+.dana-stat-value {
+  margin: 2px 0 8px;
+  color: var(--dana-text);
+  font-size: clamp(1.95rem, 3.1vw, 2.55rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.dana-stat-hint {
+  margin-top: auto;
+  color: var(--dana-text-2);
+  font-size: 0.83rem;
+  line-height: 1.4;
+}
+
+.dana-stat-loading {
+  margin: 8px 0 10px;
+}
+
+/* Search field --------------------------------------------------------------- */
+
+.dana-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 190px;
+  height: 38px;
+  padding: 0 9px 0 12px;
+  border: 1px solid var(--dana-hairline);
+  border-radius: 999px;
+  background: var(--dana-control);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.dana-search:focus-within {
+  border-color: var(--dana-accent);
+  background: var(--dana-control-hover);
+  box-shadow: 0 0 0 3px var(--dana-focus);
+}
+
+.dana-search-icon {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--dana-text-2);
+}
+
+.dana-search-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--dana-text);
+  font: inherit;
+  font-size: 0.86rem;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.dana-search-input::placeholder {
+  color: var(--dana-text-2);
+  opacity: 0.85;
+}
+
+.dana-search-input::-webkit-search-cancel-button,
+.dana-search-input::-webkit-search-decoration,
+.dana-search-input::-webkit-search-results-button {
+  display: none;
+  -webkit-appearance: none;
+}
+
+.dana-search-clear {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--dana-control);
+  color: var(--dana-text-2);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.dana-search-clear:hover {
+  background: var(--dana-control-hover);
+  color: var(--dana-text);
+}
+
+/* Tables -------------------------------------------------------------------- */
+
+.dana-table-card {
+  overflow: hidden;
+}
+
+.dana-table-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px 22px 16px;
+  border-bottom: 1px solid var(--dana-hairline);
+}
+
+.dana-table-scroll {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dana-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.dana-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 13px 20px;
+  background: var(--dana-table-head);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--dana-hairline);
+  color: var(--dana-text-2);
+  font-size: 0.7rem;
+  font-weight: 650;
+  letter-spacing: 0.075em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dana-table td {
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--dana-hairline);
+  color: var(--dana-text);
+  vertical-align: middle;
+}
+
+.dana-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dana-table tbody tr:hover td {
+  background: var(--dana-row-hover);
+}
+
+.dana-table-empty {
+  padding: 0 !important;
+}
+
+.dana-table-empty:hover {
+  background: transparent !important;
+}
+
+.dana-table td.dana-mono {
+  font-size: 0.82rem;
+}
+
+/* Empty, error, loading ----------------------------------------------------- */
+
+.dana-empty,
+.dana-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+  padding: 38px 20px;
+  text-align: center;
+  color: var(--dana-text-2);
+}
+
+.dana-empty-icon,
+.dana-error-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--dana-control);
+  color: var(--dana-text-2);
+}
+
+.dana-error-icon {
+  color: var(--dana-red);
+  background: rgba(255, 59, 48, 0.12);
+}
+
+.dana-empty-title,
+.dana-error-title {
+  color: var(--dana-text);
+  font-size: 0.98rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.dana-empty-message,
+.dana-error-message {
+  margin-top: 4px;
+  max-width: 480px;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.dana-skeleton {
+  display: inline-block;
+  max-width: 100%;
+  background: linear-gradient(90deg, var(--dana-skeleton-a) 25%, var(--dana-skeleton-b) 37%, var(--dana-skeleton-a) 63%);
+  background-size: 400% 100%;
+  animation: dana-shimmer 1.5s ease infinite;
+  vertical-align: middle;
+}
+
+.dana-spinner {
+  animation: dana-spin 0.8s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes dana-shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
+
+@keyframes dana-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Responsive ---------------------------------------------------------------- */
+
+@media (max-width: 1040px) {
+  .dana-grid-3,
+  .dana-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .dana-topbar-wrap {
+    top: 8px;
+    padding: 0 10px;
+  }
+
+  .dana-topbar {
+    flex-wrap: wrap;
+    padding: 10px 11px;
+    min-height: 52px;
+    row-gap: 9px;
+    border-radius: 24px;
+  }
+
+  .dana-topbar-brand {
+    flex: 1 1 100%;
+  }
+
+  .dana-topbar-actions {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  .dana-page-inner {
+    padding: 30px 14px 48px;
+  }
+
+  .dana-hero {
+    margin: 18px 4px 26px;
+  }
+
+  .dana-page-subtitle {
+    margin-top: 14px;
+  }
+
+  .dana-grid,
+  .dana-grid-2,
+  .dana-grid-3,
+  .dana-grid-4 {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  .dana-pad-md {
+    padding: 18px;
+  }
+
+  .dana-pad-lg {
+    padding: 18px;
+  }
+
+  .dana-card-header {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .dana-stat {
+    min-height: 0;
+  }
+
+  .dana-table th,
+  .dana-table td {
+    padding-left: 15px;
+    padding-right: 15px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

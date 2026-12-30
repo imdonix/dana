@@ -1,0 +1,130 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "dana.fullname" . }}
+  labels:
+    {{- include "dana.labels" . | nindent 4 }}
+spec:
+  # SQLite is single-writer local storage. dana intentionally runs as one replica.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "dana.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "dana.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      annotations:
+        checksum/config: {{ include (print $.Template.BasePath "/_config.tpl") . | sha256sum }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      serviceAccountName: {{ include "dana.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: dana
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          env:
+            - name: DANA_ADDR
+              value: ":8080"
+            - name: DANA_DB_PATH
+              value: {{ printf "%s/dana.db" .Values.persistence.mountPath | quote }}
+            - name: DANA_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "dana.masterKeySecretName" . }}
+                  key: {{ .Values.masterKey.existingSecretKey | quote }}
+            {{- if .Values.config.publicUrl }}
+            - name: DANA_PUBLIC_URL
+              value: {{ .Values.config.publicUrl | quote }}
+            {{- end }}
+            - name: DANA_MAX_INGEST_BYTES
+              value: {{ .Values.config.maxIngestBytes | int64 | quote }}
+            - name: DANA_MAX_INGEST_BATCH
+              value: {{ .Values.config.maxIngestBatch | int64 | quote }}
+            - name: DANA_MAX_FUTURE_SKEW
+              value: {{ .Values.config.maxFutureSkew | quote }}
+            - name: DANA_MAX_EVENT_AGE
+              value: {{ .Values.config.maxEventAge | quote }}
+            - name: DANA_INGEST_RATE_PER_SEC
+              value: {{ .Values.config.ingestRatePerSec | quote }}
+            - name: DANA_INGEST_BURST
+              value: {{ .Values.config.ingestBurst | int64 | quote }}
+            - name: DANA_MAX_SCHEMA_BYTES
+              value: {{ .Values.config.maxSchemaBytes | int64 | quote }}
+            - name: DANA_MAX_DASHBOARD_BYTES
+              value: {{ .Values.config.maxDashboardBytes | int64 | quote }}
+            - name: DANA_QUERY_MAX_RANGE_DAYS
+              value: {{ .Values.config.queryMaxRangeDays | int64 | quote }}
+            - name: DANA_QUERY_MAX_ROWS
+              value: {{ .Values.config.queryMaxRows | int64 | quote }}
+            - name: DANA_QUERY_MAX_RAW_ROWS
+              value: {{ .Values.config.queryMaxRawRows | int64 | quote }}
+            - name: DANA_QUERY_MAX_SCAN_ROWS
+              value: {{ .Values.config.queryMaxScanRows | int64 | quote }}
+            - name: DANA_QUERY_TIMEOUT
+              value: {{ .Values.config.queryTimeout | quote }}
+            - name: DANA_LOG_LEVEL
+              value: {{ .Values.config.logLevel | quote }}
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 2
+            failureThreshold: 3
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.persistence.mountPath }}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ include "dana.dataClaimName" . }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

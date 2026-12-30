@@ -1,0 +1,17 @@
+# build output
+/bin/
+coverage.out
+
+# local databases and environment
+*.db
+*.db-shm
+*.db-wal
+.env
+
+# web dependencies and generated Vite output (built by make web / Docker / CI)
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+
+# e2e dependencies
+e2e/node_modules/

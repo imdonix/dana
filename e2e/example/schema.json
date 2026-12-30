@@ -1,0 +1,173 @@
+{
+  "events": {
+    "fps_sample": {
+      "display_name": "FPS Sample",
+      "description": "A sampled frame rate from a running game session.",
+      "fields": {
+        "fps": {
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 600,
+          "unit": "fps",
+          "description": "Frames per second for this sample."
+        },
+        "platform": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "windows",
+            "macos",
+            "linux",
+            "web",
+            "ios",
+            "android"
+          ],
+          "description": "Operating system or runtime the game runs on."
+        },
+        "level": {
+          "type": "string",
+          "max_length": 64,
+          "description": "Optional level identifier."
+        },
+        "gpu_tier": {
+          "type": "string",
+          "enum": [
+            "low",
+            "mid",
+            "high"
+          ],
+          "description": "Optional GPU quality tier. Removed by the breaking example change."
+        },
+        "frame_drop": {
+          "type": "boolean",
+          "description": "Optional flag marking a noticeable stutter."
+        }
+      }
+    },
+    "session_complete": {
+      "display_name": "Session Complete",
+      "description": "A play session ended.",
+      "fields": {
+        "session_id": {
+          "type": "string",
+          "required": true,
+          "min_length": 3,
+          "max_length": 40,
+          "description": "Unique identifier for this play session."
+        },
+        "duration_ms": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 86400000,
+          "unit": "ms",
+          "description": "Session length in milliseconds."
+        },
+        "completed": {
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the session ended normally."
+        },
+        "started_at": {
+          "type": "timestamp",
+          "required": true,
+          "description": "Session start time as an RFC3339 timestamp."
+        },
+        "region": {
+          "type": "string",
+          "enum": [
+            "eu",
+            "us",
+            "apac"
+          ],
+          "description": "Optional server region (missing groups appear as Other)."
+        },
+        "is_premium": {
+          "type": "boolean",
+          "description": "Optional premium-player flag."
+        }
+      }
+    },
+    "purchase": {
+      "display_name": "Purchase",
+      "description": "An in-game purchase.",
+      "fields": {
+        "product_id": {
+          "type": "string",
+          "required": true,
+          "max_length": 64,
+          "description": "Store product identifier."
+        },
+        "price_cents": {
+          "type": "integer",
+          "required": true,
+          "min": 0,
+          "max": 1000000,
+          "unit": "cents",
+          "description": "Price in the smallest currency unit."
+        },
+        "currency": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "USD",
+            "EUR",
+            "JPY"
+          ],
+          "description": "ISO 4217 currency code."
+        },
+        "discount_pct": {
+          "type": "number",
+          "min": 0,
+          "max": 100,
+          "unit": "%",
+          "description": "Optional discount applied to the purchase."
+        }
+      }
+    },
+    "error_report": {
+      "display_name": "Error Report",
+      "description": "A client-side error report.",
+      "fields": {
+        "error_code": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "E_GPU",
+            "E_NETWORK",
+            "E_SAVE",
+            "E_AUDIO"
+          ],
+          "description": "Stable machine-readable error category."
+        },
+        "message": {
+          "type": "string",
+          "required": true,
+          "min_length": 1,
+          "max_length": 200,
+          "description": "Human-readable error summary."
+        },
+        "fatal": {
+          "type": "boolean",
+          "required": true,
+          "description": "Whether the error terminated the session."
+        },
+        "reported_at": {
+          "type": "timestamp",
+          "required": true,
+          "description": "When the client observed the error."
+        },
+        "resolved_at": {
+          "type": "timestamp",
+          "description": "Optional time the issue was resolved."
+        }
+      }
+    },
+    "health_ping": {
+      "display_name": "Health Ping",
+      "description": "A payload-free keepalive ping. Removed by the breaking example change.",
+      "fields": {}
+    }
+  }
+}

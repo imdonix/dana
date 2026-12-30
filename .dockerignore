@@ -1,0 +1,11 @@
+.git
+.github
+bin
+web/node_modules
+web/dist
+e2e/node_modules
+*.db
+*.db-shm
+*.db-wal
+coverage.out
+.env

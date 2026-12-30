@@ -1,0 +1,45 @@
+dana {{ .Chart.AppVersion }} is being installed as "{{ include "dana.fullname" . }}" in namespace "{{ .Release.Namespace }}".
+
+1. Check the rollout (single replica; SQLite Recreate strategy):
+
+   kubectl -n {{ .Release.Namespace }} rollout status deployment/{{ include "dana.fullname" . }}
+
+2. Expose the service locally:
+
+   kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "dana.fullname" . }} 8080:{{ .Values.service.port }}
+
+3. Open the service:
+
+   http://localhost:8080/                 documentation UI
+   http://localhost:8080/llms.txt         agent entry point
+   http://localhost:8080/docs/            raw Markdown guides
+
+Master key:
+{{- if .Values.masterKey.existingSecret }}
+   Using existing Secret "{{ .Values.masterKey.existingSecret }}" (key "{{ .Values.masterKey.existingSecretKey }}").
+{{- else }}
+   A random master key was generated into Secret "{{ include "dana.masterKeySecretName" . }}" (key "{{ .Values.masterKey.existingSecretKey }}").
+   Retrieve it when needed with:
+
+     kubectl -n {{ .Release.Namespace }} get secret {{ include "dana.masterKeySecretName" . }} -o jsonpath='{.data.{{ .Values.masterKey.existingSecretKey }}}' | base64 -d
+
+   For production and GitOps, create the Secret yourself and set masterKey.existingSecret.
+{{- end }}
+
+Data:
+{{- if .Values.persistence.enabled }}
+   SQLite lives on PVC "{{ include "dana.dataClaimName" . }}" mounted at {{ .Values.persistence.mountPath }}.
+   Keep only one dana pod running against this volume. Back it up with volume snapshots or a SQLite-consistent copy.
+{{- else }}
+   Persistence is disabled: the SQLite database is stored in an emptyDir and is lost if the pod is replaced.
+{{- end }}
+
+Public URL:
+{{- if .Values.config.publicUrl }}
+   Dashboard links use {{ .Values.config.publicUrl }}.
+{{- else }}
+   DANA_PUBLIC_URL is unset, so returned dashboard URLs are relative paths. Combine them with your ingress URL.
+{{- end }}
+
+Ingress note: if you upload dashboards larger than 1 MiB of JSON or use a controller with a small default body limit
+(for example ingress-nginx's 1m default), raise the proxy body size on the Ingress.
