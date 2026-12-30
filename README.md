@@ -1,8 +1,6 @@
-# dana — donix analytics
+# dana
 
 **Self-hosted, schema-driven analytics for apps and games — one Docker command, one SQLite file, and dashboards you actually own.**
-
-dana is a small analytics backend that you run yourself. Define the events your app sends, embed a public ingestion key in your client, and publish a single-file HTML dashboard. dana hosts it behind a clean, app-branded header with readable event navigation, light/dark mode, and a built-in data browser with search, filters, and delete.
 
 No external database, queue, or cloud account required.
 
